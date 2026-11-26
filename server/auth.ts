@@ -1,19 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import db, { createId, getSystemConfig } from './db.ts';
 import type { User } from '../src/types/orbita.ts';
 
+const ACTIVE_AUTH_PROJECT_ID = 'orbita-609d7';
+
 function readFirebaseProjectId(): string {
-  try {
-    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { projectId?: string };
-    return raw.projectId?.trim() || '';
-  } catch {
-    return '';
-  }
+  const envId = process.env.FIREBASE_PROJECT_ID?.trim();
+  return envId || ACTIVE_AUTH_PROJECT_ID;
 }
 
 export function isFirebaseAuthConfigured(): boolean {
@@ -26,7 +21,8 @@ function getFirebaseAdminAuth() {
   if (!projectId || projectId === 'remixed-project-id') {
     throw new Error('Firebase project is not provisioned yet.');
   }
-  const app = getApps().length ? getApp() : initializeApp({ projectId });
+  const existing = getApps().find((a) => a.name === 'orbita-auth');
+  const app = existing ?? initializeApp({ projectId }, 'orbita-auth');
   return getAuth(app);
 }
 
